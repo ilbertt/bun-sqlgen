@@ -20,7 +20,7 @@ go through the same override resolution the result fields do — so a `COMMENT O
 `@type` shapes a column identically in both. It's on unless `schema: false` is passed.
 
 The names go out as the `schema` const, and each table interface's `relationType` /
-`indexes` / `constraints` members are *derived* from it
+`indexes` / `constraints` members are _derived_ from it
 (`keyof (typeof schema)['users']['_indexes']`) rather than declared again, so the values
 and the types cannot drift. An empty node map gives `never`.
 

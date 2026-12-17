@@ -10,7 +10,7 @@ All notable changes to this project are documented in this file.
 
 ### 📚 Documentation
 
-- *(examples)* Demonstrate all check flags (#47)
+- _(examples)_ Demonstrate all check flags (#47)
 
 ### ⚙️ Miscellaneous Tasks
 
@@ -20,9 +20,9 @@ All notable changes to this project are documented in this file.
 
 ### 🚜 Refactor
 
-- *(examples)* Pass a literal connection string to new SQL (#41)
-- *(examples)* Keep basic minimal, move the rest to advanced (#40)
-- *(examples)* Rename simple to basic (#42)
+- _(examples)_ Pass a literal connection string to new SQL (#41)
+- _(examples)_ Keep basic minimal, move the rest to advanced (#40)
+- _(examples)_ Rename simple to basic (#42)
 
 ### 📦 Build & Dependencies
 
@@ -109,7 +109,7 @@ All notable changes to this project are documented in this file.
 
 ### 🐛 Bug Fixes
 
-- *(cli)* Print neutralized-query notice to stdout (#6)
+- _(cli)_ Print neutralized-query notice to stdout (#6)
 
 ### 📚 Documentation
 

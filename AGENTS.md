@@ -10,7 +10,9 @@ Bun + TypeScript monorepo for `@ilbertt/bun-sqlgen` (`packages/*`, `examples/*`)
 - **Commits:** Conventional Commits (commitlint)
 
 ## Code style
-bun 
+
+bun
+
 - No comments that restate what types and naming already say — only comment the non-obvious
 - Imports use `#*` subpath mapping (e.g. `import { foo } from '#services/foo'`)
 - Single source of truth — never duplicate keys, enum values, or type info that belongs to a class/module; derive from the source instead
