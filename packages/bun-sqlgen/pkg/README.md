@@ -297,7 +297,7 @@ The type lands verbatim in the generated `.d.ts`, which has no imports — so ke
 To opt a query out of generation entirely — SQL too dynamic to describe, or an
 expression whose shape you'd rather type by hand — **drop the `sql.Name` tag** and
 use the bare `` sql`...` `` escape hatch with your own row type. A bare tag is never
-discovered, so there's nothing to skip: naming a query *is* the opt-in.
+discovered, so there's nothing to skip: naming a query _is_ the opt-in.
 
 ### Column types & docs via column comments
 
@@ -317,12 +317,12 @@ COMMENT ON COLUMN app.users.prefs IS 'User preferences. @type { theme: "light" |
 ```ts
 interface IGetUserResult {
   /** User preferences. */
-  prefs: { theme: "light" | "dark" } | null;
+  prefs: { theme: 'light' | 'dark' } | null;
 }
 ```
 
 Precedence is **per-query `@notNull`/`@nullable` → column comment → catalog/OID
-default**. A column comment sets the column's *base* nullability, so outer-join
+default**. A column comment sets the column's _base_ nullability, so outer-join
 widening still applies on top (a `@notNull` column pulled through a `LEFT JOIN` is
 still nullable in that query). Only the `@…` tokens are read for behavior; the
 rest of the comment is carried through as documentation.

@@ -35,7 +35,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@electric-sql/pglite": "^0.5.8",
+    "@electric-sql/pglite": "^0.6.3",
     "@typescript/typescript6": "^6.0.2"
   }
 }

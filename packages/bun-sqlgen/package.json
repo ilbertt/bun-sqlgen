@@ -27,13 +27,13 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "catalog:",
-    "@parshjs/core": "^0.0.10",
+    "@parshjs/core": "^0.1.0",
     "@repo/bun-sqlgen-core": "workspace:*",
     "@typescript/typescript6": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@parshjs/codegen": "^0.0.5",
+    "@parshjs/codegen": "^0.1.0",
     "@repo/pack-utils": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/bun": "catalog:"

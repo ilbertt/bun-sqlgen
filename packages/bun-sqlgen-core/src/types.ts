@@ -126,12 +126,7 @@ export interface ColumnOverride {
 export type ColumnOverrides = Record<string, Record<string, ColumnOverride>>;
 
 export type NullabilityReason =
-  | 'override'
-  | 'comment'
-  | 'outer-join'
-  | 'catalog'
-  | 'unresolved'
-  | 'expr';
+  'override' | 'comment' | 'outer-join' | 'catalog' | 'unresolved' | 'expr';
 
 /** The base column a result field traces back to. */
 export interface ColumnSource {
