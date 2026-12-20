@@ -1,3 +1,4 @@
+import { dirname, resolve } from 'node:path';
 import ts from '@typescript/typescript6';
 import type { ReservedSQL, SavepointSQL, SQL, TransactionSQL } from 'bun';
 import type { Dialect, DiscoveredQuery, WritableColumns } from '#types.ts';
@@ -18,8 +19,9 @@ function placeholderFor(dialect: Dialect): (n: number) => string {
  * tag's type is Bun's `SQL` (or our `withTypes` wrapper, an intersection over it)
  * — so aliases/re-exports/`Bun.sql`/wrapped clients all resolve.
  *
- * A query is a named tag — `sql.MyQuery\`...\`` — taking its name from the property.
- * A bare `sql\`...\`` is a composable fragment, not a query.
+ * A query is either a named tag — `sql.MyQuery\`...\`` — or a bare tag whose
+ * result type indexes the generated registry — `sql<Queries['MyQuery'][]>\`...\``.
+ * An untyped bare `sql\`...\`` is a composable fragment, not a query.
  */
 const COMPILER_OPTIONS: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2022,
@@ -40,6 +42,7 @@ export type Discoverer = (file: string) => DiscoveredQuery[];
  */
 export function createDiscoverer(input: {
   projectRoot: string;
+  registryPath: string;
   files: string[];
   writable?: WritableColumns;
   dialect?: Dialect;
@@ -67,9 +70,42 @@ export function createDiscoverer(input: {
 
   const program = ts.createProgram(rootFiles, options);
   const checker = program.getTypeChecker();
+  const registryPath = resolve(input.registryPath);
+  const registryDirectories = new Set<string>();
+  for (let dir = dirname(registryPath); !registryDirectories.has(dir); dir = dirname(dir)) {
+    registryDirectories.add(dir);
+  }
+  // Resolve imports before the generated file (or its output directory) exists.
+  const resolutionHost: ts.ModuleResolutionHost = {
+    ...ts.sys,
+    fileExists: (file) => resolve(file) === registryPath || ts.sys.fileExists(file),
+    directoryExists: (dir) => registryDirectories.has(resolve(dir)) || ts.sys.directoryExists(dir),
+  };
+  const isRegistryReference = (name: ts.EntityName): boolean => {
+    const declarations = checker.getSymbolAtLocation(name)?.getDeclarations() ?? [];
+    return declarations.some((declaration) => {
+      if (
+        !ts.isImportSpecifier(declaration) ||
+        (declaration.propertyName ?? declaration.name).text !== 'Queries'
+      ) {
+        return false;
+      }
+      const importDeclaration = declaration.parent.parent.parent;
+      if (!ts.isStringLiteral(importDeclaration.moduleSpecifier)) {
+        return false;
+      }
+      const resolved = ts.resolveModuleName(
+        importDeclaration.moduleSpecifier.text,
+        declaration.getSourceFile().fileName,
+        options,
+        resolutionHost,
+      ).resolvedModule;
+      return !!resolved && resolve(resolved.resolvedFileName) === registryPath;
+    });
+  };
   return (file) => {
     const sf = program.getSourceFile(file);
-    return sf ? discover({ sf, checker, writable, placeholder }) : [];
+    return sf ? discover({ sf, checker, writable, placeholder, isRegistryReference }) : [];
   };
 }
 
@@ -86,6 +122,7 @@ interface DiscoverCtx {
 
 function discover(input: {
   sf: ts.SourceFile;
+  isRegistryReference: (name: ts.EntityName) => boolean;
   checker: ts.TypeChecker;
   writable: WritableColumns;
   placeholder: (n: number) => string;
@@ -109,12 +146,15 @@ function discover(input: {
   // see the wrapper type.
   const bindings = collectTypedSqlBindings({ sf, checker });
 
-  // A query is a named tag, `sql.Name\`...\``; its name is the property. A bare
-  // `sql\`...\`` (no property) is a composable fragment, not a query.
+  // A query is a named tag, `sql.Name\`...\``, or a bare tag explicitly typed
+  // from the generated registry, `sql<Queries['Name'][]>\`...\``. Other bare tags
+  // stay fragments, including Bun's handwritten `sql<CustomRows[]>` escape hatch.
   const found: Array<{ node: ts.TaggedTemplateExpression; name: string }> = [];
   (function scan(node: ts.Node): void {
     if (ts.isTaggedTemplateExpression(node)) {
-      const name = namedTag({ node, checker, bindings });
+      const name =
+        namedTag({ node, checker, bindings }) ??
+        registryTypedTag({ node, checker, isRegistryReference: input.isRegistryReference });
       if (name) {
         found.push({ node, name });
       }
@@ -148,6 +188,49 @@ function discover(input: {
 interface TypedSqlBindings {
   vars: Set<string>;
   fields: Set<string>;
+}
+
+// `sql<Queries['MyQuery'][]>\`...\`` or
+// `sql<Array<Queries['MyQuery']>>\`...\``: Bun's generic is the complete resolved
+// value, so the registry member (a row) must be wrapped in an array. The literal
+// key is also the query name, which keeps first-run generation independent of the
+// generated module resolving successfully.
+function registryTypedTag(input: {
+  isRegistryReference: (name: ts.EntityName) => boolean;
+  node: ts.TaggedTemplateExpression;
+  checker: ts.TypeChecker;
+}): string | null {
+  const { node, checker } = input;
+  if (!isBunSqlType({ expr: node.tag, checker }) || node.typeArguments?.length !== 1) {
+    return null;
+  }
+  const resultType = node.typeArguments[0]!;
+  const rowType = ts.isArrayTypeNode(resultType)
+    ? resultType.elementType
+    : arrayElementType(resultType);
+  if (!rowType || !ts.isIndexedAccessTypeNode(rowType)) {
+    return null;
+  }
+  if (
+    !ts.isTypeReferenceNode(rowType.objectType) ||
+    !input.isRegistryReference(rowType.objectType.typeName)
+  ) {
+    return null;
+  }
+  const key = rowType.indexType;
+  return ts.isLiteralTypeNode(key) && ts.isStringLiteralLike(key.literal) ? key.literal.text : null;
+}
+
+function arrayElementType(type: ts.TypeNode): ts.TypeNode | null {
+  if (
+    !ts.isTypeReferenceNode(type) ||
+    !ts.isIdentifier(type.typeName) ||
+    type.typeName.text !== 'Array' ||
+    type.typeArguments?.length !== 1
+  ) {
+    return null;
+  }
+  return type.typeArguments[0]!;
 }
 
 // `sql.MyQuery\`...\``: a property-access tag whose object is a typed-SQL client and
