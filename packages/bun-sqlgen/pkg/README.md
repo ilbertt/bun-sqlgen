@@ -164,6 +164,21 @@ type-check against a stale shape. The
 [`check-only` example](https://github.com/ilbertt/bun-sqlgen/tree/main/examples/check-only)
 shows the validate-only lane end to end.
 
+### Optional: compile the CLI for faster startup
+
+On Bun 1.5 or later, you can build a native executable from the installed package:
+
+```sh
+bun compile @ilbertt/bun-sqlgen --aot-allow-code-from-disk \
+  --compile-autoload-dotenv --compile-autoload-bunfig --outfile ./bun-sqlgen
+./bun-sqlgen generate 'src/**/*.ts' --migrations db/migrations
+```
+
+The executable targets the machine's OS and architecture and is much larger than
+the JavaScript CLI. Run it from your project directory so it can find your queries,
+migrations, configuration, and any packages your config imports. Rebuild it
+when you update bun-sqlgen.
+
 ## Dialects: Postgres and SQLite
 
 bun-sqlgen defaults to Postgres but also supports **SQLite**. The query side is

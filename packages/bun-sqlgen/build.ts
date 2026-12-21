@@ -42,7 +42,20 @@ assertBuildSuccess({ buildResult: cliBuildResult });
 printBuildOutput({ buildResult: cliBuildResult });
 
 console.log('📚 Compiling library...');
-await Bun.$`bun run build:lib`;
+const libBuildResult = await Bun.build({
+  entrypoints: ['./src/index.ts', './src/config.ts'],
+  root: SRC_DIR,
+  target: 'bun',
+  dts: true,
+  external: [...RUNTIME_DEPENDENCIES],
+});
+assertBuildSuccess({ buildResult: libBuildResult });
+for (const artifact of libBuildResult.outputs) {
+  // The npm exports stay on JavaScript; they don't select Bun's AOT sources.
+  if (artifact.kind !== 'aot-source') {
+    await Bun.write(join(DIST_DIR, artifact.path), artifact);
+  }
+}
 
 console.log('📄 Copying license...');
 await copyFile(ROOT_LICENSE_PATH, LICENSE_DESTINATION_PATH);
